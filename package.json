@@ -1,0 +1,32 @@
+{
+  "name": "omi-app",
+  "version": "1.0.0",
+  "description": "OMI app with conversation handling and tool calling via ngrok webhook",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "nodemon server.js"
+  },
+  "keywords": [
+    "omi",
+    "webhook",
+    "ngrok",
+    "tool-calling",
+    "calendar"
+  ],
+  "author": "",
+  "license": "MIT",
+  "dependencies": {
+    "body-parser": "^1.20.2",
+    "dotenv": "^16.3.1",
+    "express": "^4.18.2",
+    "googleapis": "^164.1.0",
+    "nodemailer": "^7.0.10",
+    "openai": "^4.104.0",
+    "socket.io": "^4.7.2",
+    "twilio": "^5.10.4"
+  },
+  "devDependencies": {
+    "nodemon": "^3.0.1"
+  }
+}

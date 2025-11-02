@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>OMI - Real-time Transcription & Analysis</title>
+    <link rel="stylesheet" href="styles.css">
+    <script src="/socket.io/socket.io.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+    <script>
+        // Fallback check for Socket.IO
+        window.addEventListener('load', () => {
+            if (typeof io === 'undefined') {
+                console.error('Socket.IO failed to load. Check browser console for details.');
+                document.getElementById('connectionStatus').querySelector('span:last-child').textContent = 'Socket.IO not loaded';
+            }
+        });
+    </script>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>🎙️ OMI Transcription Dashboard</h1>
+            <div class="header-controls">
+                <a href="/draw.html" class="btn btn-secondary" style="text-decoration: none; margin-right: 10px;">🎨 Drawing</a>
+                <button id="clearBtn" class="btn btn-secondary">Clear All</button>
+                <div class="connection-status" id="connectionStatus">
+                    <span class="status-dot"></span>
+                    <span>Connecting...</span>
+                </div>
+            </div>
+        </header>
+
+        <div class="main-content">
+            <!-- Real-time Transcriptions Panel -->
+            <section class="panel transcriptions-panel">
+                <h2>
+                    <span class="icon">📝</span>
+                    Real-time Transcriptions
+                    <span class="badge" id="transcriptionCount">0</span>
+                </h2>
+                <div class="transcriptions-container" id="transcriptionsContainer">
+                    <div class="empty-state">
+                        <p>Waiting for transcriptions...</p>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Summary Panel -->
+            <section class="panel summary-panel">
+                <h2>
+                    <span class="icon">📋</span>
+                    Real-time Summary
+                </h2>
+                <div class="summary-content" id="summaryContent">
+                    <div class="empty-state">
+                        <p>Summary will appear here as conversation progresses...</p>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Topics Panel -->
+            <section class="panel topics-panel">
+                <h2>
+                    <span class="icon">🏷️</span>
+                    Top Topics
+                    <span class="badge" id="topicCount">0</span>
+                </h2>
+                <div class="topics-container" id="topicsContainer">
+                    <div class="empty-state">
+                        <p>Topics will be clustered here...</p>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Visualizations Panel -->
+            <section class="panel visualizations-panel">
+                <h2>
+                    <span class="icon">📊</span>
+                    Live Visualizations
+                </h2>
+                <div class="visualizations-grid">
+                    <div class="chart-container">
+                        <h3>Top Words</h3>
+                        <canvas id="wordFrequencyChart"></canvas>
+                    </div>
+                    <div class="chart-container">
+                        <h3>Topic Distribution</h3>
+                        <canvas id="topicDistributionChart"></canvas>
+                    </div>
+                    <div class="chart-container chart-full-width">
+                        <h3>Transcription Activity Timeline</h3>
+                        <canvas id="activityTimelineChart"></canvas>
+                    </div>
+                </div>
+            </section>
+        </div>
+    </div>
+
+    <!-- Topic Details Modal -->
+    <div id="topicModal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2 id="modalTopicTitle">Topic Details</h2>
+                <button class="modal-close" id="modalClose">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div class="modal-section">
+                    <h3>Key Discussions</h3>
+                    <div id="modalDiscussions"></div>
+                </div>
+                <div class="modal-section">
+                    <h3>Follow-up Discussions</h3>
+                    <div id="modalFollowUps"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="visualizations.js"></script>
+    <script src="app.js"></script>
+</body>
+</html>
+
