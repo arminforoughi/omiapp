@@ -5,13 +5,17 @@ const dotenv = require('dotenv');
 const http = require('http');
 const { Server } = require('socket.io');
 const path = require('path');
+// Load environment variables FIRST before requiring handlers
+dotenv.config();
+
 const { handleConversation, processToolCall } = require('./handlers/conversationHandler');
 const { CalendarTool } = require('./tools/calendarTool');
 const { ConversationStore } = require('./utils/conversationStore');
 const { SummarizationHandler } = require('./handlers/summarizationHandler');
 const { DrawingHandler } = require('./handlers/drawingHandler');
 
-dotenv.config();
+// Make io available globally for handlers
+global.io = null;
 
 const app = express();
 const server = http.createServer(app);
@@ -27,6 +31,9 @@ const PORT = process.env.PORT || 3000;
 const conversationStore = new ConversationStore();
 const summarizationHandler = new SummarizationHandler();
 const drawingHandler = new DrawingHandler();
+
+// Make io available to handlers
+global.io = io;
 
 // Middleware for raw body handling (for audio/binary data)
 app.use((req, res, next) => {
@@ -53,6 +60,17 @@ app.use((req, res, next) => {
 
 app.use(bodyParser.json());
 app.use(bodyParser.urlencoded({ extended: true }));
+
+// Add CORS middleware for all routes
+app.use((req, res, next) => {
+  res.header('Access-Control-Allow-Origin', '*');
+  res.header('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, OPTIONS');
+  res.header('Access-Control-Allow-Headers', 'Content-Type, Authorization');
+  if (req.method === 'OPTIONS') {
+    return res.sendStatus(200);
+  }
+  next();
+});
 
 // Health check endpoint
 app.get('/health', (req, res) => {
@@ -115,6 +133,20 @@ app.get('/api/follow-ups/:topic', async (req, res) => {
     console.error('Error in /api/follow-ups:', error);
     res.status(500).json({ error: error.message || 'Internal server error' });
   }
+});
+
+app.get('/api/contacts', (req, res) => {
+  const contacts = conversationStore.getAllContacts();
+  res.json({ contacts });
+});
+
+app.post('/api/contacts/clear', (req, res) => {
+  // Clear contacts from conversation store
+  conversationStore.conversations.contacts = [];
+  conversationStore.saveConversations();
+  
+  broadcastUpdate('contact', { cleared: true });
+  res.json({ status: 'cleared' });
 });
 
 app.post('/api/clear', (req, res) => {
