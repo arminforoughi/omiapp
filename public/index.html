@@ -5,9 +5,12 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>OMI - Real-time Transcription & Analysis</title>
     <link rel="stylesheet" href="styles.css">
-    <script src="/socket.io/socket.io.js"></script>
+    <script src="https://cdn.socket.io/4.7.2/socket.io.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
     <script>
+        // Global API Base URL
+        const API_BASE_URL = 'https://omiapp-production.up.railway.app';
+
         // Fallback check for Socket.IO
         window.addEventListener('load', () => {
             if (typeof io === 'undefined') {
@@ -22,7 +25,9 @@
         <header>
             <h1>🎙️ OMI Transcription Dashboard</h1>
             <div class="header-controls">
+                <a href="/contacts.html" class="btn btn-secondary" style="text-decoration: none; margin-right: 10px;">📇 Contacts</a>
                 <a href="/draw.html" class="btn btn-secondary" style="text-decoration: none; margin-right: 10px;">🎨 Drawing</a>
+                <button id="testContactBtn" class="btn btn-secondary" style="background: var(--success); color: white;">🧪 Test Contact</button>
                 <button id="clearBtn" class="btn btn-secondary">Clear All</button>
                 <div class="connection-status" id="connectionStatus">
                     <span class="status-dot"></span>
@@ -96,6 +101,9 @@
             </section>
         </div>
     </div>
+
+    <!-- Notification Container -->
+    <div id="notificationContainer" class="notification-container"></div>
 
     <!-- Topic Details Modal -->
     <div id="topicModal" class="modal">

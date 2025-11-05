@@ -1,0 +1,9 @@
+node_modules/
+.git/
+.env
+functions/
+firebase.json
+.firebaserc
+setup-secrets.sh
+configure-env.sh
+FIREBASE_DEPLOYMENT.md

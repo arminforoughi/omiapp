@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>OMI - Contacts</title>
+    <link rel="stylesheet" href="/styles.css">
+    <link rel="stylesheet" href="/contacts.css">
+    <script src="https://cdn.socket.io/4.7.2/socket.io.min.js"></script>
+    <script>
+        // Global API Base URL
+        const API_BASE_URL = 'https://omiapp-production.up.railway.app';
+
+        // Fallback check for Socket.IO
+        window.addEventListener('load', () => {
+            if (typeof io === 'undefined') {
+                console.error('Socket.IO failed to load. Check browser console for details.');
+            }
+        });
+    </script>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>📇 Contact Sharing Dashboard</h1>
+            <div class="header-controls">
+                <a href="/" class="btn btn-secondary" style="text-decoration: none; margin-right: 10px;">📊 Dashboard</a>
+                <a href="/draw.html" class="btn btn-secondary" style="text-decoration: none; margin-right: 10px;">🎨 Drawing</a>
+                <button id="clearContactsBtn" class="btn btn-secondary">Clear All</button>
+                <div class="connection-status" id="connectionStatus">
+                    <span class="status-dot"></span>
+                    <span>Connecting...</span>
+                </div>
+            </div>
+        </header>
+
+        <div class="contacts-stats">
+            <div class="stat-card">
+                <div class="stat-icon">📇</div>
+                <div class="stat-info">
+                    <div class="stat-value" id="totalContacts">0</div>
+                    <div class="stat-label">Total Contacts</div>
+                </div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-icon">📧</div>
+                <div class="stat-info">
+                    <div class="stat-value" id="withEmail">0</div>
+                    <div class="stat-label">With Email</div>
+                </div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-icon">📱</div>
+                <div class="stat-info">
+                    <div class="stat-value" id="withPhone">0</div>
+                    <div class="stat-label">With Phone</div>
+                </div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-icon">🆕</div>
+                <div class="stat-info">
+                    <div class="stat-value" id="recentContacts">0</div>
+                    <div class="stat-label">Last 24 Hours</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="contacts-filters">
+            <input type="text" id="searchInput" placeholder="🔍 Search contacts..." class="search-input">
+            <select id="filterSelect" class="filter-select">
+                <option value="all">All Contacts</option>
+                <option value="phone">With Phone</option>
+                <option value="email">With Email</option>
+                <option value="name">With Name</option>
+                <option value="recent">Recent (24h)</option>
+            </select>
+        </div>
+
+        <div class="contacts-container" id="contactsContainer">
+            <div class="empty-state">
+                <div class="empty-icon">📇</div>
+                <p>No contacts shared yet.</p>
+                <p class="empty-hint">Contacts will appear here when someone shares their information.</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Contact Detail Modal -->
+    <div id="contactModal" class="modal">
+        <div class="modal-content modal-large">
+            <div class="modal-header">
+                <h2 id="modalContactName">Contact Details</h2>
+                <button class="modal-close" id="modalClose">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div class="contact-detail-section">
+                    <h3>📋 Contact Information</h3>
+                    <div id="modalContactInfo"></div>
+                </div>
+                <div class="contact-detail-section">
+                    <h3>💬 Conversation Summary</h3>
+                    <div id="modalConversationSummary"></div>
+                </div>
+                <div class="contact-detail-section">
+                    <h3>📅 Details</h3>
+                    <div id="modalContactDetails"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="/contacts.js"></script>
+</body>
+</html>
+

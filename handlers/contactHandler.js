@@ -81,6 +81,19 @@ class ContactHandler {
     if (emailMatch && emailMatch.length > 0) {
       contactInfo.email = emailMatch[0];
     }
+    
+    // Also look for incomplete emails (common in transcription errors)
+    // Pattern: "my email is [word]" or "email is [word]"
+    const incompleteEmailPattern = /\b(?:my\s+)?email\s+is\s+([a-z0-9._+-]+)\b/gi;
+    const incompleteMatch = message.match(incompleteEmailPattern);
+    if (incompleteMatch && !contactInfo.email) {
+      // Check if it looks like it might be missing @domain
+      const potentialEmail = incompleteMatch[1] || (incompleteMatch[0] ? incompleteMatch[0].split(/\s+/).pop() : null);
+      if (potentialEmail && potentialEmail.length > 3 && !potentialEmail.includes('@')) {
+        // Store as raw text but don't mark as valid email
+        console.log(`⚠️ Incomplete email detected: "${potentialEmail}" - missing domain`);
+      }
+    }
 
     // Try to extract name (look for "my name is", "I'm", "this is", etc.)
     const namePatterns = [

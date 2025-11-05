@@ -188,7 +188,7 @@ async function updateWordFrequencyChart() {
   if (!wordFrequencyChart) return;
 
   try {
-    const response = await fetch('/api/word-frequency?limit=15');
+    const response = await fetch(`${API_BASE_URL}/api/word-frequency?limit=15`);
     const data = await response.json();
     
     if (data.wordFrequency && data.wordFrequency.length > 0) {
@@ -327,4 +327,6 @@ if (typeof module !== 'undefined' && module.exports) {
     resetAllCharts
   };
 }
+
+
 

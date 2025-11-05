@@ -247,7 +247,11 @@
             }
         }
     </style>
-    <script src="/socket.io/socket.io.js"></script>
+    <script src="https://cdn.socket.io/4.7.2/socket.io.min.js"></script>
+    <script>
+        // Global API Base URL
+        const API_BASE_URL = 'https://omiapp-production.up.railway.app';
+    </script>
 </head>
 <body>
     <div class="drawing-container">
@@ -317,4 +321,6 @@
     <script src="draw.js"></script>
 </body>
 </html>
+
+
 

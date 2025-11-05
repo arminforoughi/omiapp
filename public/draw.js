@@ -2,7 +2,10 @@
 let socket;
 try {
     if (typeof io !== 'undefined') {
-        socket = io();
+        // Connect to Railway backend
+        socket = io(API_BASE_URL, {
+            transports: ['polling', 'websocket']
+        });
         console.log('Socket.IO initialized for drawing page');
     } else {
         console.error('Socket.IO library not loaded!');
@@ -212,7 +215,7 @@ async function generateDrawing() {
     showStatus('Generating your drawing...', 'loading');
     
     try {
-        const response = await fetch('/api/generate-drawing', {
+        const response = await fetch(`${API_BASE_URL}/api/generate-drawing`, {
             method: 'POST',
             headers: {
                 'Content-Type': 'application/json'
@@ -310,4 +313,6 @@ socket.on('data-updated', (update) => {
         }
     }
 });
+
+
 

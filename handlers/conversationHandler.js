@@ -13,7 +13,18 @@ const tools = {
 // Initialize drawing handler
 const drawingHandler = new DrawingHandler();
 const summarizationHandler = new SummarizationHandler();
-const emailHandler = new EmailHandler();
+
+// Initialize email handler (may need to be re-initialized after env vars are loaded)
+let emailHandler = new EmailHandler();
+
+// Function to reinitialize email handler if needed
+function ensureEmailHandler() {
+  if (!emailHandler.isReady()) {
+    console.log('📧 Reinitializing email handler...');
+    emailHandler = new EmailHandler();
+  }
+  return emailHandler;
+}
 
 /**
  * Handles incoming conversation messages and determines if tool calling is needed
@@ -25,36 +36,103 @@ async function handleConversation(message, conversationId, conversationStore = n
   const messageLower = message.toLowerCase();
   
   // Check if message contains contact sharing
-  if (ContactHandler.hasContactTrigger(message)) {
+  const hasContact = ContactHandler.hasContactTrigger(message);
+  console.log(`🔍 Contact trigger check: ${hasContact} for message: "${message.substring(0, 50)}..."`);
+  
+  if (hasContact) {
     try {
       const contactInfo = ContactHandler.extractContactInfo(message);
+      console.log(`📋 Extracted contact info:`, contactInfo);
       
       // Only proceed if we actually extracted some contact information
       if (contactInfo.phone || contactInfo.email || contactInfo.name || contactInfo.rawText) {
+        console.log(`✅ Contact info detected - proceeding with email send`);
         // Store contact if conversationStore is provided
+        let storedContact = null;
         if (conversationStore) {
-          conversationStore.addContact(contactInfo, {
+          storedContact = conversationStore.addContact(contactInfo, {
             conversation_id: conversationId,
             source_message: message
           });
+          
+          // Emit contact-shared event for contacts page
+          if (typeof global.io !== 'undefined' && global.io) {
+            global.io.emit('contact-shared', {
+              contact: storedContact,
+              timestamp: new Date().toISOString()
+            });
+            console.log('📇 Emitted contact-shared event');
+          }
+          
+          // Also broadcast as data-updated for consistency
+          if (typeof global.io !== 'undefined' && global.io) {
+            global.io.emit('data-updated', {
+              type: 'contact',
+              data: storedContact,
+              timestamp: new Date().toISOString()
+            });
+          }
         }
 
-        // Generate summary message
-        const summaryMessage = await generateContactSummary(conversationStore, contactInfo);
+        // Generate summary message (with conversation context for this specific contact)
+        const summaryMessage = await generateContactSummary(conversationStore, contactInfo, conversationId);
         
         // Send email with the summary if email is configured
+        // Ensure email handler is ready (reinitialize if needed)
+        const emailHandlerInstance = ensureEmailHandler();
+        
         let emailResult = null;
-        if (emailHandler.isReady()) {
+        console.log(`📧 Email handler ready: ${emailHandlerInstance.isReady()}`);
+        console.log(`📧 Email handler toEmail: ${emailHandlerInstance.toEmail}`);
+        console.log(`📧 Email handler fromEmail: ${emailHandlerInstance.fromEmail}`);
+        
+        if (emailHandlerInstance.isReady()) {
           try {
             const emailSubject = `📋 Contact Shared: ${contactInfo.name || 'New Contact'}`;
-            emailResult = await emailHandler.sendEmail(emailSubject, summaryMessage);
-            console.log('Email sending result:', emailResult);
+            console.log(`📧 Attempting to send email...`);
+            console.log(`📧 Subject: ${emailSubject}`);
+            console.log(`📧 To: ${emailHandlerInstance.toEmail}`);
+            console.log(`📧 Summary length: ${summaryMessage.length} characters`);
+            
+            emailResult = await emailHandlerInstance.sendEmail(emailSubject, summaryMessage);
+            console.log('✅ Email sending result:', JSON.stringify(emailResult, null, 2));
+            
+            // Emit email notification event (will be handled by server.js)
+            if (typeof global.io !== 'undefined' && global.io) {
+              console.log('📧 Emitting email notification event...');
+              global.io.emit('email-notification', {
+                success: emailResult.success,
+                contactName: contactInfo.name || 'New Contact',
+                to: emailHandlerInstance.toEmail,
+                messageId: emailResult.messageId,
+                timestamp: new Date().toISOString()
+              });
+              console.log('✅ Email notification event emitted');
+            } else {
+              console.warn('⚠️ global.io not available - cannot emit email notification');
+            }
           } catch (error) {
             console.error('Error sending email:', error);
             emailResult = { success: false, error: error.message };
+            
+            // Emit error notification
+            if (typeof global.io !== 'undefined' && global.io) {
+              console.log('📧 Emitting email error notification event...');
+              global.io.emit('email-notification', {
+                success: false,
+                error: error.message,
+                timestamp: new Date().toISOString()
+              });
+              console.log('✅ Email error notification event emitted');
+            } else {
+              console.warn('⚠️ global.io not available - cannot emit email notification');
+            }
           }
         } else {
-          console.log('Email not configured - summary message generated but not sent');
+          console.log('❌ Email not configured - summary message generated but not sent');
+          console.log('   Check EMAIL_USER, EMAIL_PASSWORD, EMAIL_TO in .env file');
+          console.log(`   Email handler ready: ${emailHandlerInstance.isReady()}`);
+          console.log(`   Email handler configured: ${emailHandlerInstance.isConfigured}`);
         }
         
         return {
@@ -279,41 +357,55 @@ function extractCalendarIntent(message) {
  * Generate a summary message when contact is shared
  * @param {ConversationStore} conversationStore - The conversation store instance
  * @param {object} contactInfo - Extracted contact information
+ * @param {string} conversationId - The conversation ID to filter transcriptions for this specific contact
  * @returns {Promise<string>} - Summary message
  */
-async function generateContactSummary(conversationStore, contactInfo) {
+async function generateContactSummary(conversationStore, contactInfo, conversationId = null) {
   if (!conversationStore) {
     return `Contact received: ${ContactHandler.formatContactInfo(contactInfo)}`;
   }
 
   try {
-    // Get conversation summary
-    const conversationSummary = conversationStore.getSummary();
-    const fullConversation = conversationStore.getFullConversation();
+    // Get transcriptions - filter by conversation ID if provided (only this conversation with the contact)
+    let transcriptions = conversationStore.getAllTranscriptions();
     
-    // Get all transcriptions to understand who was talked to
-    const transcriptions = conversationStore.getAllTranscriptions();
+    if (conversationId) {
+      // Only get transcriptions from THIS conversation (the one where contact was shared)
+      transcriptions = transcriptions.filter(t => t.uid === conversationId || t.conversation_id === conversationId);
+      console.log(`Filtering to conversation ${conversationId}: ${transcriptions.length} transcriptions`);
+    } else {
+      // Fallback: get recent transcriptions (last 20) if no conversation ID
+      transcriptions = transcriptions.slice(-20);
+      console.log(`Using recent transcriptions: ${transcriptions.length} transcriptions`);
+    }
+    
+    // Get conversation text from filtered transcriptions
+    const conversationText = transcriptions.map(t => t.text).join(' ');
+    
+    // Get overall conversation summary (for context, but we'll focus on this conversation)
+    const conversationSummary = conversationStore.getSummary();
     
     // Format contact info
     const formattedContact = ContactHandler.formatContactInfo(contactInfo);
     
     // Use OpenAI to generate a comprehensive summary if available
-    if (summarizationHandler.openai && fullConversation.length > 10) {
+    if (summarizationHandler.openai && conversationText.length > 10) {
       try {
-        const prompt = `Generate a concise summary message about a conversation where contact information was shared. Include:
-1. A brief summary of the conversation
-2. Who was talked to (extract names or identifiers from the conversation)
+        const prompt = `Generate a concise summary message about a conversation where contact information was shared. Focus on THIS specific conversation with the person who shared their contact. Include:
+1. A brief summary of the conversation with this person
+2. Who was talked to (the person's name if mentioned, or identify them as "the contact")
 3. The contact information shared
+4. Key topics or points discussed in this conversation
 
-Conversation:
-${fullConversation}
+Conversation with Contact:
+${conversationText}
 
 Contact Information:
 ${formattedContact}
 
-${conversationSummary ? `Current Summary:\n${conversationSummary}\n` : ''}
+${conversationSummary && conversationText.length < 500 ? `Overall Context:\n${conversationSummary}\n` : ''}
 
-Generate a friendly, professional summary message that would be sent to share this information. Format it as a complete message.`;
+Generate a friendly, professional summary message that summarizes THIS conversation where the contact was shared. Format it as a complete message.`;
 
         const response = await summarizationHandler.openai.chat.completions.create({
           model: 'gpt-4o-mini',
@@ -341,24 +433,43 @@ Generate a friendly, professional summary message that would be sent to share th
     // Manual fallback summary generation
     let summary = '📋 Conversation Summary with Contact Information\n\n';
     
-    if (conversationSummary) {
-      summary += `Conversation Summary:\n${conversationSummary}\n\n`;
-    } else if (transcriptions.length > 0) {
-      const recentTranscriptions = transcriptions.slice(-5).map(t => t.text).join(' ');
-      summary += `Recent conversation:\n${recentTranscriptions.substring(0, 200)}${recentTranscriptions.length > 200 ? '...' : ''}\n\n`;
-    }
-    
-    // Try to extract who was talked to
-    const names = transcriptions
-      .map(t => {
-        const nameMatch = t.text.match(/\b(?:I|we|you) (?:talked to|spoke with|met|called|contacted) ([A-Z][a-z]+(?:\s+[A-Z][a-z]+)?)\b/i);
-        return nameMatch ? nameMatch[1] : null;
-      })
-      .filter(Boolean);
-    
-    if (names.length > 0) {
-      const uniqueNames = [...new Set(names)];
-      summary += `People talked to: ${uniqueNames.join(', ')}\n\n`;
+    // Summarize THIS conversation (with the contact)
+    if (transcriptions.length > 0) {
+      summary += `Conversation Summary:\n`;
+      // Use all transcriptions from this conversation, or recent ones
+      const conversationPreview = transcriptions
+        .slice(-10) // Last 10 messages from this conversation
+        .map(t => t.text)
+        .join(' ');
+      
+      // Show a preview of the conversation
+      const previewLength = 300;
+      if (conversationPreview.length > previewLength) {
+        summary += `${conversationPreview.substring(0, previewLength)}...\n\n`;
+      } else {
+        summary += `${conversationPreview}\n\n`;
+      }
+      
+      // Try to extract who was talked to (name from conversation or contact info)
+      let personName = contactInfo.name;
+      if (!personName) {
+        const names = transcriptions
+          .map(t => {
+            const nameMatch = t.text.match(/\b(?:my name is|I'm|I am|this is|call me|name's)\s+([A-Z][a-z]+(?:\s+[A-Z][a-z]+)?)/i);
+            return nameMatch ? nameMatch[1] : null;
+          })
+          .filter(Boolean);
+        
+        if (names.length > 0) {
+          personName = [...new Set(names)][0]; // Get first unique name
+        }
+      }
+      
+      if (personName) {
+        summary += `Person: ${personName}\n\n`;
+      }
+    } else {
+      summary += `No conversation transcriptions available.\n\n`;
     }
     
     summary += `Contact Information:\n${formattedContact}`;

@@ -2,7 +2,10 @@
 let socket;
 try {
     if (typeof io !== 'undefined') {
-        socket = io();
+        // Connect to Railway backend
+        socket = io(API_BASE_URL, {
+            transports: ['polling', 'websocket']
+        });
         console.log('Socket.IO initialized');
     } else {
         console.error('Socket.IO library not loaded!');
@@ -39,7 +42,9 @@ const elements = {
     modalClose: document.getElementById('modalClose'),
     modalTopicTitle: document.getElementById('modalTopicTitle'),
     modalDiscussions: document.getElementById('modalDiscussions'),
-    modalFollowUps: document.getElementById('modalFollowUps')
+    modalFollowUps: document.getElementById('modalFollowUps'),
+    notificationContainer: document.getElementById('notificationContainer'),
+    testContactBtn: document.getElementById('testContactBtn')
 };
 
 // Connection status management
@@ -144,6 +149,59 @@ socket.on('data-updated', (update) => {
             break;
     }
 });
+
+// Listen for email notifications
+socket.on('email-notification', (data) => {
+    console.log('📧 Email notification received:', data);
+    showEmailNotification(data);
+});
+
+// Debug: Log all socket events
+socket.onAny((eventName, ...args) => {
+    console.log('🔔 Socket event received:', eventName, args);
+});
+
+// Show email notification
+function showEmailNotification(data) {
+    if (!elements.notificationContainer) {
+        console.error('Notification container not found');
+        return;
+    }
+    
+    const notification = document.createElement('div');
+    notification.className = `notification ${data.success ? 'success' : 'error'}`;
+    
+    const icon = data.success ? '📧' : '❌';
+    const title = data.success 
+        ? `Email Sent: ${data.contactName || 'Contact'}` 
+        : 'Email Failed';
+    const message = data.success
+        ? `Contact summary sent to ${data.to || 'recipient'}`
+        : `Failed to send email: ${data.error || 'Unknown error'}`;
+    
+    notification.innerHTML = `
+        <div class="notification-icon">${icon}</div>
+        <div class="notification-content">
+            <div class="notification-title">${escapeHtml(title)}</div>
+            <div class="notification-message">${escapeHtml(message)}</div>
+        </div>
+        <button class="notification-close" onclick="this.parentElement.remove()">&times;</button>
+    `;
+    
+    elements.notificationContainer.appendChild(notification);
+    
+    // Auto-remove after 5 seconds
+    setTimeout(() => {
+        if (notification.parentElement) {
+            notification.style.animation = 'fadeOut 0.3s ease forwards';
+            setTimeout(() => {
+                if (notification.parentElement) {
+                    notification.remove();
+                }
+            }, 300);
+        }
+    }, 5000);
+}
 
 // Render transcriptions
 function renderTranscriptions() {
@@ -340,12 +398,50 @@ if (elements.topicModal) {
     });
 }
 
+// Test contact trigger button
+if (elements.testContactBtn) {
+    elements.testContactBtn.addEventListener('click', async () => {
+        const testMessages = [
+            'My phone number is 415-555-1234',
+            'Email me at test@example.com',
+            'Hi, I am John Doe. My number is 555-123-4567'
+        ];
+        
+        const randomMessage = testMessages[Math.floor(Math.random() * testMessages.length)];
+        
+        try {
+            const response = await fetch(`${API_BASE_URL}/webhook`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({
+                    message: randomMessage,
+                    conversation_id: `test_${Date.now()}`
+                })
+            });
+            
+            const result = await response.json();
+            
+            if (result.contact_shared) {
+                console.log('✅ Contact trigger test successful!');
+                console.log('Check notifications and your email inbox.');
+            } else {
+                console.log('⚠️ Contact not detected. Try a different message.');
+            }
+        } catch (error) {
+            console.error('Error testing contact trigger:', error);
+            alert('Error testing contact trigger: ' + error.message);
+        }
+    });
+}
+
 // Clear all data
 if (elements.clearBtn) {
     elements.clearBtn.addEventListener('click', async () => {
         if (confirm('Are you sure you want to clear all data? This cannot be undone.')) {
             try {
-                const response = await fetch('/api/clear', { method: 'POST' });
+                const response = await fetch(`${API_BASE_URL}/api/clear`, { method: 'POST' });
                 
                 if (!response.ok) {
                     throw new Error(`HTTP error! status: ${response.status}`);
