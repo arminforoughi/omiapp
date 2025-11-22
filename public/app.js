@@ -51,7 +51,8 @@ const elements = {
 socket.on('connect', () => {
     state.connectionStatus = 'connected';
     updateConnectionStatus();
-    console.log('Connected to server');
+    console.log('✅ Connected to server via WebSocket');
+    console.log('   Server URL:', API_BASE_URL);
 });
 
 socket.on('disconnect', () => {
@@ -91,7 +92,8 @@ function updateConnectionStatus() {
 
 // Receive initial data on connection
 socket.on('initial-data', (data) => {
-    console.log('Received initial data:', data);
+    console.log('📦 Received initial data:', data);
+    console.log('   Transcriptions:', data.transcriptions?.length || 0);
     if (data.transcriptions) {
         state.transcriptions = data.transcriptions;
         renderTranscriptions();
@@ -112,10 +114,11 @@ socket.on('initial-data', (data) => {
 
 // Listen for real-time updates
 socket.on('data-updated', (update) => {
-    console.log('Data updated:', update.type);
+    console.log('📨 Data updated:', update.type, update.data);
     
     switch(update.type) {
         case 'transcription':
+            console.log('📝 Adding transcription:', update.data);
             state.transcriptions.push(update.data);
             renderTranscriptions();
             // Update charts

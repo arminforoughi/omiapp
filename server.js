@@ -213,11 +213,14 @@ io.on('connection', (socket) => {
 
 // Helper function to broadcast updates
 function broadcastUpdate(type, data) {
-  io.emit('data-updated', {
+  const update = {
     type,
     data,
     timestamp: new Date().toISOString()
-  });
+  };
+  console.log(`📡 Broadcasting ${type} update to ${io.sockets.sockets.size} connected client(s)`);
+  console.log(`   Data:`, JSON.stringify(data, null, 2).substring(0, 200) + '...');
+  io.emit('data-updated', update);
 }
 
 // Webhook endpoint for OMI conversations

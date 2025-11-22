@@ -249,8 +249,11 @@
     </style>
     <script src="https://cdn.socket.io/4.7.2/socket.io.min.js"></script>
     <script>
-        // Global API Base URL
-        const API_BASE_URL = 'https://omiapp-production.up.railway.app';
+        // Global API Base URL - auto-detect local vs production
+        const API_BASE_URL = (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')
+            ? `http://localhost:${window.location.port || '3000'}`
+            : 'https://omiapp-production.up.railway.app';
+        console.log('🌐 API Base URL:', API_BASE_URL);
     </script>
 </head>
 <body>
@@ -321,6 +324,8 @@
     <script src="draw.js"></script>
 </body>
 </html>
+
+
 
 
 
