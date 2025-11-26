@@ -123,6 +123,67 @@ app.get('/api/word-frequency', (req, res) => {
   res.json({ wordFrequency: sortedWords });
 });
 
+// Simple endpoint to receive live transcriptions from external apps
+app.post('/api/transcription', async (req, res) => {
+  try {
+    const { text, uid, confidence, language, duration, metadata } = req.body;
+
+    console.log('\n📝 Live transcription received:');
+    console.log(`   Text: "${text}"`);
+    console.log(`   UID: ${uid || 'auto-generated'}`);
+    console.log(`   Source: external API`);
+
+    // Validate required field
+    if (!text || typeof text !== 'string' || text.trim().length === 0) {
+      return res.status(400).json({ 
+        error: 'Invalid request',
+        message: 'Text field is required and must be a non-empty string'
+      });
+    }
+
+    // Store transcription
+    const storedTranscription = conversationStore.addTranscription(
+      {
+        text: text.trim(),
+        confidence: confidence || 1.0,
+        language: language || 'en',
+        duration: duration
+      },
+      {
+        uid: uid || `ext_${Date.now()}`,
+        source: 'external',
+        ...metadata
+      }
+    );
+
+    console.log(`   ✅ Stored with ID: ${storedTranscription.id}`);
+    console.log(`   📡 Broadcasting to ${io.sockets.sockets.size} connected client(s)`);
+
+    // Broadcast new transcription via WebSocket (NO conversation handling, NO responses)
+    broadcastUpdate('transcription', storedTranscription);
+
+    // Return simple success response - NO conversation processing
+    const response = {
+      success: true,
+      transcription: {
+        id: storedTranscription.id,
+        text: storedTranscription.text,
+        timestamp: storedTranscription.timestamp
+      }
+    };
+
+    console.log(`   ✅ Response sent successfully\n`);
+    res.json(response);
+
+  } catch (error) {
+    console.error('❌ Error processing transcription:', error);
+    res.status(500).json({
+      error: 'Internal server error',
+      message: error.message
+    });
+  }
+});
+
 app.get('/api/follow-ups/:topic', async (req, res) => {
   try {
     const topic = decodeURIComponent(req.params.topic);
