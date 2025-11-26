@@ -9,3 +9,8 @@ audio/
 *.ogg
 *.m4a
 
+# Secret files
+client_secret_*.json
+railway-env-setup.sh
+setup-secrets.sh
+
